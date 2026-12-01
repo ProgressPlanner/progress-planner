@@ -2,9 +2,9 @@
 Contributors: joostdevalk, aristath, filipi, jonoaldersonwp, mariekerakt, irisguelen, samalderson, tacoverdo
 Tags: planning, maintenance, writing, blogging
 Requires at least: 6.7
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.9.1
+Stable tag: 1.10.1
 License: GPL3+
 License URI: https://www.gnu.org/licenses/gpl-3.0.en.html
 
@@ -56,8 +56,8 @@ Currently, Progress Planner supports tracking for one website per WordPress inst
 If you've found a bug, please follow the following steps:
 
 1. If it's a security report, please report it through our [PatchStack Vulnerability Disclosure Program](https://patchstack.com/database/vdp/progress-planner).
-2. If it's not a security report, search through the open issues on [our GitHub repository](https://github.com/emilia-Capital/progress-planner/issues/) to see if there's already an issue for this problem.
-3. If if doesn't exist yet, file a [bug report on GitHub](https://github.com/Emilia-Capital/progress-planner/issues/new/choose).
+2. If it's not a security report, search through the open issues on [our GitHub repository](https://github.com/ProgressPlanner/progress-planner/issues/) to see if there's already an issue for this problem.
+3. If no issue exists yet, file a [bug report on GitHub](https://github.com/ProgressPlanner/progress-planner/issues/new/choose).
 
 == Installation ==
 
@@ -80,8 +80,56 @@ https://youtu.be/e1bmxZYyXFY
 5. Maintain a simple to-do list per site on your dashboard or your Progress Planner page.
 6. See your Website activity score.
 7. Get a weekly email with stats on how well you're doing on your site!
+8. Work through website improvement challenges.
+9. Watch practical mini courses from the WordPress editor sidebar.
 
 == Changelog ==
+
+= 1.10.1 =
+
+This release announces the end of support for the free plugin, and ships some stability and hardening improvements.
+
+* The free Progress Planner plugin has reached the end of its support and updates. A notice now appears on the Progress Planner dashboard and the plugins page, and you can download a certificate of appreciation with your site's achievements.
+
+Maintenance:
+
+* Hardened capability and permission checks across the plugin.
+
+Bugs we fixed:
+
+* Fix a fatal error on PHP 7.4 that could affect every wp-admin page.
+* Fix the monthly badge date range so activity is counted in the correct month.
+* The email-test completion link is no longer invalidated by other page loads.
+* The "Set page" tasks now require a page to be selected before completing.
+* Fix the "Create this page" link opening in a new tab from within a popover.
+
+= 1.10.0 =
+
+Enhancements:
+
+* A brand-new onboarding experience for people setting up Progress Planner.
+* The Settings page is now handled through interactive tasks, in line with the rest of the plugin.
+* Recognize SureRank as an SEO plugin.
+* Show 3 suggested tasks on the WordPress Dashboard widget, and up to 5 on the Progress Planner page.
+* Added 2026 monthly badge names.
+* Strengthened capability and permission checks across the plugin.
+* Various performance improvements and code clean-up.
+
+Added these recommendations from Ravi:
+
+* Reduce the number of autoloaded options.
+* Set your About, Contact and FAQ pages.
+
+Maintenance:
+
+* Confirmed compatibility with WordPress 7.1.
+
+Bugs we fixed:
+
+* Fix a year/week boundary calculation that could affect activity scoring.
+* Fix past badge points calculations.
+* Fix interactive task form re-submission after an error, and improve task completion checks.
+* Add safeguards to prevent fatal errors during plugin updates.
 
 = 1.9.1 =
 
@@ -144,7 +192,7 @@ Bugs we fixed:
 
 = 1.7.2 =
 
-* Backported some features from the Progress Planner Pro plugin.
+* Expanded the features included in the plugin.
 
 = 1.7.1 =
 

@@ -42,6 +42,7 @@ use Progress_Planner\Utils\Deprecations;
  * @method \Progress_Planner\Utils\Deprecations get_utils__deprecations()
  * @method \Progress_Planner\UI\Branding get_ui__branding()
  * @method \Progress_Planner\Plugin_Installer get_plugin_installer()
+ * @method \Progress_Planner\Translations get_translations()
  * @method \Progress_Planner\Admin\Widgets\Badge_Streak_Content get_admin__widgets__badge_streak_content()
  * @method \Progress_Planner\Admin\Widgets\Badge_Streak_Maintenance get_admin__widgets__badge_streak_maintenance()
  * @method \Progress_Planner\Admin\Enqueue get_admin__enqueue()
@@ -98,8 +99,18 @@ class Base {
 			$this->get_utils__playground();
 		}
 
-		$prpl_license_key = $this->get_license_key();
-		if ( ! $prpl_license_key && 0 !== (int) \progress_planner()->get_ui__branding()->get_branding_id() ) {
+		// Auto-onboard branded hosts (#633). Require `manage_options` so
+		// anonymous and lower-privileged visitors (e.g. Subscribers) can't
+		// trigger the blocking remote calls (1.10.0 audit S3). Not gated on
+		// `is_admin()`: pp-hosts redirects the admin to the front-end homepage
+		// after set-up, and this is the only path that fetches the license key.
+		// The branding check runs before the capability check, so
+		// `current_user_can()` is only reached on a branded, unlicensed site.
+		if ( ! \wp_doing_cron()
+			&& ! $this->get_license_key()
+			&& 0 !== (int) \progress_planner()->get_ui__branding()->get_branding_id( false )
+			&& \current_user_can( 'manage_options' )
+		) {
 			$prpl_license_key = \progress_planner()->get_utils__onboard()->make_remote_onboarding_request();
 			if ( '' !== $prpl_license_key ) {
 				\update_option( 'progress_planner_license_key', $prpl_license_key, false );
@@ -168,10 +179,8 @@ class Base {
 		// Plugin installer.
 		$this->get_plugin_installer();
 
-		/**
-		 * Redirect on login.
-		 */
-		\add_action( 'wp_login', [ $this, 'redirect_on_login' ], 10, 2 );
+		// Language packs.
+		$this->get_translations();
 
 		if ( \defined( 'WP_CLI' ) && \WP_CLI ) {
 			$this->get_wp_cli__get_stats_command();
@@ -274,6 +283,22 @@ class Base {
 		return \defined( 'PROGRESS_PLANNER_REMOTE_SERVER_ROOT_URL' )
 			? \constant( 'PROGRESS_PLANNER_REMOTE_SERVER_ROOT_URL' )
 			: 'https://progressplanner.com';
+	}
+
+	/**
+	 * Get the branding server root URL.
+	 *
+	 * Branding (brand data and badge images) is served separately from the
+	 * remote server above, which keeps serving lessons, challenges and onboarding.
+	 *
+	 * @return string
+	 */
+	public function get_branding_server_url() {
+		return \untrailingslashit(
+			\defined( 'PROGRESS_PLANNER_BRANDING_SERVER_URL' )
+				? \constant( 'PROGRESS_PLANNER_BRANDING_SERVER_URL' )
+				: 'https://branding.your.online'
+		);
 	}
 
 	/**
@@ -513,34 +538,6 @@ class Base {
 		}
 
 		return false;
-	}
-
-	/**
-	 * Redirect on login.
-	 *
-	 * @param string   $user_login The user login.
-	 * @param \WP_User $user The user object.
-	 *
-	 * @return void
-	 */
-	public function redirect_on_login( $user_login, $user ) {
-		// Check if the $user can `manage_options`.
-		if ( ! $user->has_cap( 'manage_options' ) ) {
-			return;
-		}
-
-		// Check if the user has the `prpl_redirect_on_login` meta.
-		if ( ! \get_user_meta( $user->ID, 'prpl_redirect_on_login', true ) ) {
-			return;
-		}
-
-		if ( isset( $_REQUEST['redirect_to'] ) && '' !== $_REQUEST['redirect_to'] && \admin_url( '/' ) !== $_REQUEST['redirect_to'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing -- We're not processing any data.
-			return;
-		}
-
-		// Redirect to the Progress Planner dashboard.
-		\wp_safe_redirect( \admin_url( 'admin.php?page=progress-planner' ) );
-		exit;
 	}
 
 	/**

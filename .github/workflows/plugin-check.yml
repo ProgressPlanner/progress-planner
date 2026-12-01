@@ -14,7 +14,12 @@ jobs:
           with:
             php-version: '8.3'
             coverage: none
-            tools: wp-cli
+            # A pinned release archive, not the mutable latest-build URL: when
+            # that download fails, setup-php only logs "Could not setup wp-cli"
+            # and the job dies later with "wp: command not found".
+            tools: wp-cli:2.12.0
+          env:
+            fail-fast: true
 
         # setup-php stores the ephemeral Actions token in ~/.composer/auth.json
         # as a github-oauth credential. Composer rejects that token whenever it
@@ -37,6 +42,9 @@ jobs:
         - name: Install latest version of dist-archive-command
           run: |
             rm -f "$(composer config --global home 2>/dev/null)/auth.json"
+            # Without a token Composer may fall back to cloning over SSH, and
+            # the runner has no key. HTTPS works for this public repository.
+            git config --global url."https://github.com/".insteadOf "git@github.com:"
             wp package install wp-cli/dist-archive-command:v3.1.0
 
         - name: Build plugin
@@ -56,3 +64,13 @@ jobs:
             build-dir: './build/${{ github.event.repository.name }}'
             exclude-checks: |
               direct_file_access
+            # classes/class-translations.php adds TranslationsPress language
+            # packs through pre_set_site_transient_update_plugins, which these
+            # two codes flag. The rule only applies to plugins hosted on
+            # WordPress.org, and this plugin was closed there on 2026-10-26.
+            # Only these codes are ignored, so the rest of the plugin_updater
+            # check still runs. Remove both if the plugin returns to
+            # WordPress.org, together with that class.
+            ignore-codes: |
+              plugin_updater_detected
+              update_modification_detected
