@@ -379,29 +379,26 @@ class Page_Types {
 	 */
 	public function update_option_page_on_front( $old_value, $page_id ) {
 		$page_id = (int) $page_id;
-
-		// Get the posts for the homepage.
-		$posts = $this->get_posts_by_type( 'page', 'homepage' );
-		$term  = \get_term_by( 'slug', 'homepage', self::TAXONOMY_NAME );
+		$term    = \get_term_by( 'slug', 'homepage', self::TAXONOMY_NAME );
 
 		if ( ! $term ) {
 			return;
 		}
 
-		$same_page = false;
-		foreach ( $posts as $post ) {
-			if ( (int) $post->ID === (int) $page_id ) {
-				$same_page = true;
-				continue;
-			}
+		// Everything that has the homepage page-type, in any status. Not
+		// get_posts_by_type(): its per-request cache would miss a page tagged
+		// earlier in the same request.
+		$tagged = \get_objects_in_term( $term->term_id, self::TAXONOMY_NAME );
+		$tagged = \is_array( $tagged ) ? \array_map( 'intval', $tagged ) : [];
 
-			// Remove the term from the post.
-			\wp_remove_object_terms( $post->ID, $term->term_id, self::TAXONOMY_NAME );
+		foreach ( $tagged as $object_id ) {
+			if ( $object_id !== $page_id ) {
+				\wp_remove_object_terms( $object_id, $term->term_id, self::TAXONOMY_NAME );
+			}
 		}
 
 		// No page (page_on_front set to 0): nothing to tag.
-		if ( ! $same_page && $page_id > 0 ) {
-			// Add the term to the new homepage.
+		if ( $page_id > 0 && ! \in_array( $page_id, $tagged, true ) ) {
 			\wp_set_object_terms( $page_id, $term->term_id, self::TAXONOMY_NAME );
 			self::assign_child_pages( $page_id, $term->term_id );
 		}

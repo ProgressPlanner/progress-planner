@@ -174,9 +174,21 @@ class Page_Types_Test extends \WP_UnitTestCase {
 		);
 		$this->assertSame( $second, (int) \get_option( 'page_on_front' ) );
 
+		// A draft that still has the page-type (from before this fix) loses it too.
+		$draft = self::factory()->post->create(
+			[
+				'post_type'   => 'page',
+				'post_status' => 'draft',
+			]
+		);
+		\wp_set_object_terms( $draft, 'homepage', $taxonomy );
+		\update_option( 'page_on_front', $first );
+		$this->assertFalse( \has_term( 'homepage', $taxonomy, $draft ) );
+		$this->assertTrue( \has_term( 'homepage', $taxonomy, $first ) );
+
 		// No homepage: the page-type is removed and nothing else is tagged.
 		\update_option( 'page_on_front', 0 );
-		$this->assertFalse( \has_term( 'homepage', $taxonomy, $second ) );
+		$this->assertFalse( \has_term( 'homepage', $taxonomy, $first ) );
 		$this->assertFalse( \has_term( 'homepage', $taxonomy, 0 ) );
 	}
 
