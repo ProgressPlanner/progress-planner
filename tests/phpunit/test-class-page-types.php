@@ -151,6 +151,33 @@ class Page_Types_Test extends \WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_update_option_page_on_front() {
+		$taxonomy = \progress_planner()->get_page_types()::TAXONOMY_NAME;
+		$first    = self::factory()->post->create( [ 'post_type' => 'page' ] );
+		$second   = self::factory()->post->create( [ 'post_type' => 'page' ] );
+
+		\update_option( 'show_on_front', 'page' );
+		\update_option( 'page_on_front', $first );
+		$this->assertTrue( \has_term( 'homepage', $taxonomy, $first ) );
+		$this->assertFalse( \has_term( 'homepage', $taxonomy, $second ) );
+
+		// The new homepage gets the page-type, not the previous one.
+		\update_option( 'page_on_front', $second );
+		$this->assertTrue( \has_term( 'homepage', $taxonomy, $second ) );
+		$this->assertFalse( \has_term( 'homepage', $taxonomy, $first ) );
+
+		// Saving the previous homepage must not make it the homepage again.
+		\wp_update_post(
+			[
+				'ID'         => $first,
+				'post_title' => 'Saved again',
+			]
+		);
+		$this->assertSame( $second, (int) \get_option( 'page_on_front' ) );
+
+		// No homepage: the page-type is removed and nothing else is tagged.
+		\update_option( 'page_on_front', 0 );
+		$this->assertFalse( \has_term( 'homepage', $taxonomy, $second ) );
+		$this->assertFalse( \has_term( 'homepage', $taxonomy, 0 ) );
 	}
 
 	/**

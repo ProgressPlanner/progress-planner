@@ -35,7 +35,7 @@ class Page_Types {
 		\add_action( 'init', [ $this, 'maybe_update_terms' ] );
 
 		// Add hook when updating the `page_on_front` option.
-		\add_action( 'update_option_page_on_front', [ $this, 'update_option_page_on_front' ] );
+		\add_action( 'update_option_page_on_front', [ $this, 'update_option_page_on_front' ], 10, 2 );
 
 		// Add activity when a post is added or updated.
 		\add_action( 'post_updated', [ $this, 'post_updated' ], 10, 2 );
@@ -366,13 +366,20 @@ class Page_Types {
 	}
 
 	/**
-	 * Update the `page_on_front` option.
+	 * Move the homepage page-type to the new `page_on_front` page.
 	 *
-	 * @param int $page_id The page ID.
+	 * WordPress passes the old value first: tagging that one would mark the
+	 * previous homepage, and post_updated() would then make it the homepage
+	 * again the next time it is saved.
+	 *
+	 * @param mixed $old_value The previous page ID (unused).
+	 * @param mixed $page_id   The new page ID.
 	 *
 	 * @return void
 	 */
-	public function update_option_page_on_front( $page_id ) {
+	public function update_option_page_on_front( $old_value, $page_id ) {
+		$page_id = (int) $page_id;
+
 		// Get the posts for the homepage.
 		$posts = $this->get_posts_by_type( 'page', 'homepage' );
 		$term  = \get_term_by( 'slug', 'homepage', self::TAXONOMY_NAME );
@@ -392,7 +399,8 @@ class Page_Types {
 			\wp_remove_object_terms( $post->ID, $term->term_id, self::TAXONOMY_NAME );
 		}
 
-		if ( ! $same_page ) {
+		// No page (page_on_front set to 0): nothing to tag.
+		if ( ! $same_page && $page_id > 0 ) {
 			// Add the term to the new homepage.
 			\wp_set_object_terms( $page_id, $term->term_id, self::TAXONOMY_NAME );
 			self::assign_child_pages( $page_id, $term->term_id );
