@@ -36,6 +36,7 @@ class Page_Types {
 
 		// Add hook when updating the `page_on_front` option.
 		\add_action( 'update_option_page_on_front', [ $this, 'update_option_page_on_front' ], 10, 2 );
+		\add_action( 'update_option_show_on_front', [ $this, 'update_option_show_on_front' ], 10, 2 );
 
 		// Add activity when a post is added or updated.
 		\add_action( 'post_updated', [ $this, 'post_updated' ], 10, 2 );
@@ -402,6 +403,29 @@ class Page_Types {
 			\wp_set_object_terms( $page_id, $term->term_id, self::TAXONOMY_NAME );
 			self::assign_child_pages( $page_id, $term->term_id );
 		}
+	}
+
+	/**
+	 * Remove the homepage page-type when the site stops using a static homepage.
+	 *
+	 * WordPress keeps page_on_front when "Your latest posts" is chosen, so
+	 * update_option_page_on_front() does not run. Without this, the former
+	 * homepage keeps the page-type, and post_updated() switches the site back
+	 * to a static homepage the next time that page is saved.
+	 *
+	 * @param mixed $old_value The previous value (unused).
+	 * @param mixed $value     The new value.
+	 *
+	 * @return void
+	 */
+	public function update_option_show_on_front( $old_value, $value ) {
+		if ( 'page' === $value ) {
+			// Back to a static homepage: tag page_on_front again.
+			$this->update_option_page_on_front( null, \get_option( 'page_on_front' ) );
+			return;
+		}
+
+		$this->update_option_page_on_front( null, 0 );
 	}
 
 	/**

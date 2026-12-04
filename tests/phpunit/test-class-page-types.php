@@ -193,6 +193,36 @@ class Page_Types_Test extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * Switching to "Your latest posts" removes the homepage page-type, and
+	 * switching back restores it on page_on_front.
+	 *
+	 * @return void
+	 */
+	public function test_update_option_show_on_front() {
+		$taxonomy = \progress_planner()->get_page_types()::TAXONOMY_NAME;
+		$page     = self::factory()->post->create( [ 'post_type' => 'page' ] );
+
+		\update_option( 'show_on_front', 'page' );
+		\update_option( 'page_on_front', $page );
+		$this->assertTrue( \has_term( 'homepage', $taxonomy, $page ) );
+
+		\update_option( 'show_on_front', 'posts' );
+		$this->assertFalse( \has_term( 'homepage', $taxonomy, $page ) );
+
+		// Saving the former homepage keeps the latest posts on the front page.
+		\wp_update_post(
+			[
+				'ID'         => $page,
+				'post_title' => 'Saved again',
+			]
+		);
+		$this->assertSame( 'posts', \get_option( 'show_on_front' ) );
+
+		\update_option( 'show_on_front', 'page' );
+		$this->assertTrue( \has_term( 'homepage', $taxonomy, $page ) );
+	}
+
+	/**
 	 * Test post_updated.
 	 *
 	 * @return void
