@@ -2,9 +2,21 @@ name: Playground Comment
 
 on:
   pull_request:
+    # labeled/unlabeled: a `plugin:<slug>` label changes which plugins the
+    # preview installs, so the link has to be rebuilt without a new commit.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+# One preview per PR: a newer run (new commit or label) replaces a running one.
+concurrency:
+  group: playground-${{ github.event.number }}
+  cancel-in-progress: true
 
 jobs:
   playground:
+    # Other labels (e.g. "needs review") don't change the preview.
+    if: >-
+      (github.event.action != 'labeled' && github.event.action != 'unlabeled')
+      || startsWith(github.event.label.name, 'plugin:')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -75,19 +87,19 @@ jobs:
 
       - name: Prepare blueprint with artifact link
         id: blueprint
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_NAME: ${{ github.event.repository.name }}
         run: |
-          set -euxo pipefail
+          set -euo pipefail
           ARTIFACT_URL="https://nightly.link/${{ github.repository }}/actions/runs/${{ github.run_id }}/${{ github.event.repository.name }}.zip"
 
-          # Use Node.js to parse, modify, and stringify the JSON
-          BLUEPRINT=$(node -e "
-            const fs = require('fs');
-            const blueprint = JSON.parse(fs.readFileSync('.wordpress-org/blueprints/playground.json', 'utf8'));
-            blueprint.plugins = blueprint.plugins.map(plugin =>
-              plugin === '${{ github.event.repository.name }}' ? '$ARTIFACT_URL' : plugin
-            );
-            console.log(JSON.stringify(blueprint));
-          ")
+          # Read labels live: on a synchronize run the preview must keep the
+          # plugin:<slug> labels added earlier.
+          PR_LABELS=$(gh pr view "${{ github.event.number }}" --repo "${{ github.repository }}" --json labels --jq '.labels' || echo '[]')
+          export PR_LABELS
+
+          BLUEPRINT=$(node .github/scripts/playground-blueprint.js "$ARTIFACT_URL")
 
           # Base64 encode the blueprint
           ENCODED_BLUEPRINT=$(echo -n "$BLUEPRINT" | base64 -w 0)

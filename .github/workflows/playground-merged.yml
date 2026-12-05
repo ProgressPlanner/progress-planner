@@ -18,19 +18,15 @@ jobs:
 
       - name: Prepare blueprint with artifact link
         id: blueprint
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+          # Same plugin:<slug> labels as the PR preview (playground.yml).
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
         run: |
-          set -euxo pipefail
+          set -euo pipefail
           ARTIFACT_URL="${{ github.server_url }}/${{ github.repository }}/archive/refs/heads/develop.zip"
 
-          # Use Node.js to parse, modify, and stringify the JSON
-          BLUEPRINT=$(node -e "
-            const fs = require('fs');
-            const blueprint = JSON.parse(fs.readFileSync('.wordpress-org/blueprints/playground.json', 'utf8'));
-            blueprint.plugins = blueprint.plugins.map(plugin =>
-              plugin === '${{ github.event.repository.name }}' ? '$ARTIFACT_URL' : plugin
-            );
-            console.log(JSON.stringify(blueprint));
-          ")
+          BLUEPRINT=$(node .github/scripts/playground-blueprint.js "$ARTIFACT_URL")
 
           # Base64 encode the blueprint
           ENCODED_BLUEPRINT=$(echo -n "$BLUEPRINT" | base64 -w 0)
