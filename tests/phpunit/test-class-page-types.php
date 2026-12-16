@@ -67,19 +67,7 @@ class Page_Types_Test extends \WP_UnitTestCase {
 	 * @return void
 	 */
 	public static function set_lessons_cache() {
-		// Mimic the URL building and caching of the lessons, see Progress_Planner\Lessons::get_remote_api_items .
-		$url = \progress_planner()->get_remote_server_root_url() . '/wp-json/progress-planner-saas/v1/lessons';
-
-		$url = \add_query_arg(
-			[
-				'site'        => \get_site_url(),
-				'license_key' => \progress_planner()->get_license_key(),
-				'locale'      => \apply_filters( 'prpl_lesson_locale', \get_locale() ),
-			],
-			$url
-		);
-
-		$cache_key = \md5( $url );
+		$cache_key = \progress_planner()->get_lessons()->get_cache_key();
 
 		\progress_planner()->get_utils__cache()->set( $cache_key, self::get_lessons(), WEEK_IN_SECONDS );
 	}
@@ -163,6 +151,75 @@ class Page_Types_Test extends \WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_update_option_page_on_front() {
+		$taxonomy = \progress_planner()->get_page_types()::TAXONOMY_NAME;
+		$first    = self::factory()->post->create( [ 'post_type' => 'page' ] );
+		$second   = self::factory()->post->create( [ 'post_type' => 'page' ] );
+
+		\update_option( 'show_on_front', 'page' );
+		\update_option( 'page_on_front', $first );
+		$this->assertTrue( \has_term( 'homepage', $taxonomy, $first ) );
+		$this->assertFalse( \has_term( 'homepage', $taxonomy, $second ) );
+
+		// The new homepage gets the page-type, not the previous one.
+		\update_option( 'page_on_front', $second );
+		$this->assertTrue( \has_term( 'homepage', $taxonomy, $second ) );
+		$this->assertFalse( \has_term( 'homepage', $taxonomy, $first ) );
+
+		// Saving the previous homepage must not make it the homepage again.
+		\wp_update_post(
+			[
+				'ID'         => $first,
+				'post_title' => 'Saved again',
+			]
+		);
+		$this->assertSame( $second, (int) \get_option( 'page_on_front' ) );
+
+		// A draft that still has the page-type (from before this fix) loses it too.
+		$draft = self::factory()->post->create(
+			[
+				'post_type'   => 'page',
+				'post_status' => 'draft',
+			]
+		);
+		\wp_set_object_terms( $draft, 'homepage', $taxonomy );
+		\update_option( 'page_on_front', $first );
+		$this->assertFalse( \has_term( 'homepage', $taxonomy, $draft ) );
+		$this->assertTrue( \has_term( 'homepage', $taxonomy, $first ) );
+
+		// No homepage: the page-type is removed and nothing else is tagged.
+		\update_option( 'page_on_front', 0 );
+		$this->assertFalse( \has_term( 'homepage', $taxonomy, $first ) );
+		$this->assertFalse( \has_term( 'homepage', $taxonomy, 0 ) );
+	}
+
+	/**
+	 * Switching to "Your latest posts" removes the homepage page-type, and
+	 * switching back restores it on page_on_front.
+	 *
+	 * @return void
+	 */
+	public function test_update_option_show_on_front() {
+		$taxonomy = \progress_planner()->get_page_types()::TAXONOMY_NAME;
+		$page     = self::factory()->post->create( [ 'post_type' => 'page' ] );
+
+		\update_option( 'show_on_front', 'page' );
+		\update_option( 'page_on_front', $page );
+		$this->assertTrue( \has_term( 'homepage', $taxonomy, $page ) );
+
+		\update_option( 'show_on_front', 'posts' );
+		$this->assertFalse( \has_term( 'homepage', $taxonomy, $page ) );
+
+		// Saving the former homepage keeps the latest posts on the front page.
+		\wp_update_post(
+			[
+				'ID'         => $page,
+				'post_title' => 'Saved again',
+			]
+		);
+		$this->assertSame( 'posts', \get_option( 'show_on_front' ) );
+
+		\update_option( 'show_on_front', 'page' );
+		$this->assertTrue( \has_term( 'homepage', $taxonomy, $page ) );
 	}
 
 	/**
